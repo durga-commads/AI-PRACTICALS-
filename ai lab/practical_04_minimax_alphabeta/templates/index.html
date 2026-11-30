@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practical 4 - Minimax and Alpha-Beta Tic-Tac-Toe</title>
+<style>*{box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;margin:0;background:#f4f6fb;color:#1f2937}
+header{background:#1e3a8a;color:#fff;padding:18px 28px}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{max-width:1050px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:18px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.card h2{margin:0 0 10px;font-size:17px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}
+textarea{min-height:120px;font-family:Consolas,monospace}
+button{background:#2563eb;color:#fff;border:0;padding:9px 18px;border-radius:6px;font-size:14px;cursor:pointer;margin-top:12px;margin-right:8px}
+button:hover{background:#1d4ed8}
+button.alt{background:#64748b}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid #e2e8f0;padding:7px 10px;text-align:left}
+th{background:#eef2ff}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.row>*{flex:1;min-width:140px}
+.err{color:#b91c1c;font-weight:600}
+.ok{color:#15803d;font-weight:600}
+.muted{color:#64748b;font-size:13px}
+.bar{background:#e2e8f0;border-radius:5px;height:18px;overflow:hidden}
+.bar>div{background:#2563eb;height:100%}
+.tag{display:inline-block;background:#e0e7ff;color:#3730a3;border-radius:12px;padding:3px 10px;margin:3px;font-size:13px}
+
+.board{display:grid;grid-template-columns:repeat(3,92px);gap:6px;margin:12px 0}
+.board button{width:92px;height:92px;font-size:38px;font-weight:700;margin:0;background:#eef2ff;color:#1e3a8a;border:2px solid #c7d2fe}
+.board button:hover{background:#e0e7ff}
+.board button.o{color:#dc2626}
+.layout{display:flex;gap:24px;flex-wrap:wrap}
+.layout>div{flex:1;min-width:260px}
+#status{font-size:18px;font-weight:700;min-height:26px}
+</style>
+</head>
+<body>
+<header>
+<h1>Practical 4: Game Playing Agent</h1>
+<p>Minimax and Alpha-Beta pruning on Tic-Tac-Toe. You are X, the AI is O.</p>
+</header>
+<main>
+<div class="card layout">
+<div>
+<div id="status">Your move</div>
+<div class="board" id="board"></div>
+<button onclick="newGame(false)">New game (you start)</button>
+<button class="alt" onclick="newGame(true)">New game (AI starts)</button>
+</div>
+<div>
+<label>AI algorithm</label>
+<select id="algo">
+<option value="alphabeta">Alpha-Beta pruning</option>
+<option value="minimax">Minimax</option>
+</select>
+<h2 style="margin-top:20px">Search cost of the last AI move</h2>
+<table>
+<thead><tr><th>Algorithm</th><th>Nodes</th><th>Time (ms)</th></tr></thead>
+<tbody id="stats"><tr><td colspan="3" class="muted">No move yet</td></tr></tbody>
+</table>
+<p id="saving" class="ok"></p>
+</div>
+</div>
+</main>
+<script>
+let board=Array(9).fill('');
+let over=false;
+let busy=false;
+function draw(){
+  document.getElementById('board').innerHTML=board.map((v,i)=>'<button class="'+(v=='O'?'o':'')+'" onclick="play('+i+')">'+v+'</button>').join('');
+}
+function label(a){return a=='minimax'?'Minimax':'Alpha-Beta';}
+function finish(w){
+  over=true;
+  document.getElementById('status').textContent=w=='draw'?'Draw':(w=='X'?'You win':'AI wins');
+}
+async function ask(){
+  busy=true;
+  document.getElementById('status').textContent='AI is thinking...';
+  const r=await fetch('/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:board,algorithm:document.getElementById('algo').value})});
+  const j=await r.json();
+  busy=false;
+  board=j.board;
+  draw();
+  if(j.stats){
+    const s=j.stats;
+    document.getElementById('stats').innerHTML='<tr><td>'+label(s.algorithm)+' (used)</td><td>'+s.nodes+'</td><td>'+s.time_ms+'</td></tr><tr><td>'+label(s.other_algorithm)+'</td><td>'+s.other_nodes+'</td><td>'+s.other_time_ms+'</td></tr>';
+    const a=s.algorithm=='alphabeta'?s.nodes:s.other_nodes;
+    const m=s.algorithm=='minimax'?s.nodes:s.other_nodes;
+    document.getElementById('saving').textContent='Alpha-Beta searched '+(100-100*a/m).toFixed(1)+'% fewer nodes than Minimax';
+  }
+  if(j.winner){finish(j.winner);}else{document.getElementById('status').textContent='Your move';}
+}
+function play(i){
+  if(over||busy||board[i])return;
+  board[i]='X';
+  draw();
+  ask();
+}
+function newGame(aiFirst){
+  board=Array(9).fill('');
+  over=false;
+  draw();
+  document.getElementById('status').textContent='Your move';
+  if(aiFirst)ask();
+}
+draw();
+</script>
+</body>
+</html>

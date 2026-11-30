@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practical 9 - STRIPS Goal Stack Planning</title>
+<style>*{box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;margin:0;background:#f4f6fb;color:#1f2937}
+header{background:#1e3a8a;color:#fff;padding:18px 28px}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{max-width:1050px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:18px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.card h2{margin:0 0 10px;font-size:17px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}
+textarea{min-height:120px;font-family:Consolas,monospace}
+button{background:#2563eb;color:#fff;border:0;padding:9px 18px;border-radius:6px;font-size:14px;cursor:pointer;margin-top:12px;margin-right:8px}
+button:hover{background:#1d4ed8}
+button.alt{background:#64748b}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid #e2e8f0;padding:7px 10px;text-align:left}
+th{background:#eef2ff}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.row>*{flex:1;min-width:140px}
+.err{color:#b91c1c;font-weight:600}
+.ok{color:#15803d;font-weight:600}
+.muted{color:#64748b;font-size:13px}
+.bar{background:#e2e8f0;border-radius:5px;height:18px;overflow:hidden}
+.bar>div{background:#2563eb;height:100%}
+.tag{display:inline-block;background:#e0e7ff;color:#3730a3;border-radius:12px;padding:3px 10px;margin:3px;font-size:13px}
+
+.scene{display:flex;align-items:flex-end;gap:18px;min-height:130px;padding:10px;background:#f8fafc;border-bottom:4px solid #475569;border-radius:6px 6px 0 0}
+.tower{display:flex;flex-direction:column-reverse;gap:2px}
+.blk{width:44px;height:36px;background:#2563eb;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;border-radius:4px}
+.hand{margin-left:auto;align-self:flex-start;font-size:12px;color:#64748b;text-align:center}
+.steps{display:flex;flex-wrap:wrap;gap:14px}
+.step{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px;min-width:190px}
+.step h3{margin:0 0 6px;font-size:13px;color:#1e3a8a}
+</style>
+</head>
+<body>
+<header>
+<h1>Practical 9: STRIPS Goal-Stack Planner</h1>
+<p>Blocks World with operators pickup, putdown, stack and unstack</p>
+</header>
+<main>
+<div class="card">
+<div class="row">
+<div><label>Initial state (one predicate per line)</label><textarea id="initial">{{ initial }}</textarea></div>
+<div><label>Goal state</label><textarea id="goal">{{ goal }}</textarea></div>
+</div>
+<p class="muted">Predicates: on X Y, ontable X, clear X, holding X, handempty</p>
+<button onclick="plan()">Generate plan</button>
+</div>
+<div class="card" id="out" style="display:none">
+<h2 id="title"></h2>
+<div id="start"></div>
+<div class="steps" id="steps" style="margin-top:14px"></div>
+</div>
+<div id="msg" class="err"></div>
+</main>
+<script>
+function scene(v){
+  return '<div class="scene">'+v.towers.map(t=>'<div class="tower">'+t.map(b=>'<div class="blk">'+b+'</div>').join('')+'</div>').join('')+(v.holding?'<div class="hand">Holding<div class="blk" style="margin:4px auto">'+v.holding+'</div></div>':'')+'</div>';
+}
+async function plan(){
+  document.getElementById('msg').textContent='';
+  const r=await fetch('/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initial:document.getElementById('initial').value,goal:document.getElementById('goal').value})});
+  const j=await r.json();
+  if(j.error){document.getElementById('msg').textContent=j.error;document.getElementById('out').style.display='none';return;}
+  document.getElementById('out').style.display='block';
+  document.getElementById('title').textContent='Plan found with '+j.length+' actions';
+  document.getElementById('start').innerHTML='<h3 style="margin:0 0 6px;font-size:13px">Initial state</h3>'+scene(j.initial);
+  document.getElementById('steps').innerHTML=j.steps.map((s,i)=>'<div class="step"><h3>'+(i+1)+'. '+s.action+'</h3>'+scene(s.view)+'</div>').join('');
+}
+</script>
+</body>
+</html>

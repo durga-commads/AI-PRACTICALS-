@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practical 3 - A* Search for 8-Puzzle</title>
+<style>*{box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;margin:0;background:#f4f6fb;color:#1f2937}
+header{background:#1e3a8a;color:#fff;padding:18px 28px}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{max-width:1050px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:18px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.card h2{margin:0 0 10px;font-size:17px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}
+textarea{min-height:120px;font-family:Consolas,monospace}
+button{background:#2563eb;color:#fff;border:0;padding:9px 18px;border-radius:6px;font-size:14px;cursor:pointer;margin-top:12px;margin-right:8px}
+button:hover{background:#1d4ed8}
+button.alt{background:#64748b}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid #e2e8f0;padding:7px 10px;text-align:left}
+th{background:#eef2ff}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.row>*{flex:1;min-width:140px}
+.err{color:#b91c1c;font-weight:600}
+.ok{color:#15803d;font-weight:600}
+.muted{color:#64748b;font-size:13px}
+.bar{background:#e2e8f0;border-radius:5px;height:18px;overflow:hidden}
+.bar>div{background:#2563eb;height:100%}
+.tag{display:inline-block;background:#e0e7ff;color:#3730a3;border-radius:12px;padding:3px 10px;margin:3px;font-size:13px}
+
+.b{display:inline-grid;grid-template-columns:repeat(3,38px);gap:3px;margin:6px}
+.b span{height:38px;display:flex;align-items:center;justify-content:center;background:#2563eb;color:#fff;font-weight:700;border-radius:5px}
+.b span.z{background:#e2e8f0}
+.paths{display:flex;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header>
+<h1>Practical 3: A* Search for the 8-Puzzle</h1>
+<p>Compare heuristics on the same puzzle</p>
+</header>
+<main>
+<div class="card">
+<div class="row">
+<div><label>Start state (0 = blank)</label><input id="startIn" value="7 2 4 5 0 6 8 3 1"></div>
+<div><label>Goal state</label><input id="goalIn" value="0 1 2 3 4 5 6 7 8"></div>
+</div>
+<button onclick="solve()">Solve with all heuristics</button>
+<button class="alt" onclick="shuffle()">Random start</button>
+<div id="preview" style="margin-top:10px"></div>
+</div>
+<div class="card" id="results" style="display:none">
+<h2>Heuristic comparison</h2>
+<table>
+<thead><tr><th>Heuristic</th><th>Type</th><th>Solved</th><th>Moves</th><th>Nodes expanded</th><th>Nodes generated</th><th>Time (ms)</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<label>Show solution path for</label>
+<select id="pick" onchange="showPath()"></select>
+<div id="path" class="paths"></div>
+</div>
+<div id="msg" class="err"></div>
+</main>
+<script>
+let results=[];
+function board(s){return '<div class="b">'+s.map(v=>'<span class="'+(v?'':'z')+'">'+(v||'')+'</span>').join('')+'</div>';}
+function parse(t){return t.split(/[^0-9]+/).filter(x=>x!=='').join('').split('').map(Number);}
+function preview(){
+  const s=parse(startIn.value),g=parse(goalIn.value);
+  preview_.innerHTML=(s.length==9?'Start '+board(s):'')+(g.length==9?' Goal '+board(g):'');
+}
+const preview_=document.getElementById('preview');
+startIn.oninput=preview;goalIn.oninput=preview;preview();
+async function shuffle(){
+  const r=await fetch('/shuffle');const j=await r.json();
+  startIn.value=j.state;goalIn.value='1 2 3 4 5 6 7 8 0';preview();
+}
+async function solve(){
+  msg.textContent='';
+  const r=await fetch('/solve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({start:startIn.value,goal:goalIn.value})});
+  const j=await r.json();
+  if(j.error){msg.textContent=j.error;results_.style.display='none';return;}
+  results=j.results;
+  rows.innerHTML=results.map(x=>'<tr><td>'+x.name+'</td><td>'+x.kind+'</td><td>'+(x.solved?'Yes':'No (limit)')+'</td><td>'+(x.moves===null?'-':x.moves)+'</td><td>'+x.expanded+'</td><td>'+x.generated+'</td><td>'+x.time_ms+'</td></tr>').join('');
+  pick.innerHTML=results.map((x,i)=>'<option value="'+i+'"'+(i==2?' selected':'')+'>'+x.name+'</option>').join('');
+  results_.style.display='block';
+  showPath();
+}
+const results_=document.getElementById('results');
+function showPath(){
+  const x=results[+pick.value];
+  path.innerHTML=x.solved?x.path.map(board).join(''):'<p class="err">No solution found within the node limit</p>';
+}
+</script>
+</body>
+</html>

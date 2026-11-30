@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practical 7 - Bayesian Network</title>
+<style>*{box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;margin:0;background:#f4f6fb;color:#1f2937}
+header{background:#1e3a8a;color:#fff;padding:18px 28px}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{max-width:1050px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:18px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.card h2{margin:0 0 10px;font-size:17px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}
+textarea{min-height:120px;font-family:Consolas,monospace}
+button{background:#2563eb;color:#fff;border:0;padding:9px 18px;border-radius:6px;font-size:14px;cursor:pointer;margin-top:12px;margin-right:8px}
+button:hover{background:#1d4ed8}
+button.alt{background:#64748b}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid #e2e8f0;padding:7px 10px;text-align:left}
+th{background:#eef2ff}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.row>*{flex:1;min-width:140px}
+.err{color:#b91c1c;font-weight:600}
+.ok{color:#15803d;font-weight:600}
+.muted{color:#64748b;font-size:13px}
+.bar{background:#e2e8f0;border-radius:5px;height:18px;overflow:hidden}
+.bar>div{background:#2563eb;height:100%}
+.tag{display:inline-block;background:#e0e7ff;color:#3730a3;border-radius:12px;padding:3px 10px;margin:3px;font-size:13px}
+
+.net{display:flex;flex-wrap:wrap;gap:6px}
+.pbar{display:flex;align-items:center;gap:10px;margin:6px 0}
+.pbar b{width:100px}
+.pbar .bar{flex:1}
+.pbar span{width:60px;text-align:right}
+</style>
+</head>
+<body>
+<header>
+<h1>Practical 7: Bayesian Network Inference</h1>
+<p>Diagnosis network built and queried with pgmpy (Variable Elimination)</p>
+</header>
+<main>
+<div class="card">
+<h2>Network structure</h2>
+<div class="net">
+{% for a, b in edges %}
+<span class="tag">{{ a }} &rarr; {{ b }}</span>
+{% endfor %}
+</div>
+</div>
+<div class="card">
+<h2>Observed evidence</h2>
+<div class="row">
+{% for v in variables %}
+<div>
+<label>{{ v }}</label>
+<select id="ev_{{ v }}">
+<option value="">Unknown</option>
+<option value="yes">Yes</option>
+<option value="no">No</option>
+</select>
+</div>
+{% endfor %}
+</div>
+<button onclick="infer()">Compute posterior probabilities</button>
+<button class="alt" onclick="resetAll()">Reset</button>
+</div>
+<div class="card" id="outCard" style="display:none">
+<h2>P(variable = yes | evidence)</h2>
+<div id="out"></div>
+</div>
+<div class="card">
+<h2>Conditional probability tables</h2>
+<div id="cpds"></div>
+</div>
+</main>
+<script>
+const VARS={{ variables|tojson }};
+function evidence(){
+  const e={};
+  VARS.forEach(v=>{const x=document.getElementById('ev_'+v).value;if(x)e[v]=x;});
+  return e;
+}
+function resetAll(){
+  VARS.forEach(v=>document.getElementById('ev_'+v).value='');
+  document.getElementById('outCard').style.display='none';
+}
+async function infer(){
+  const r=await fetch('/infer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({evidence:evidence()})});
+  const j=await r.json();
+  const keys=Object.keys(j.posterior);
+  document.getElementById('outCard').style.display='block';
+  document.getElementById('out').innerHTML=keys.map(k=>{
+    const p=j.posterior[k].yes;
+    return '<div class="pbar"><b>'+k+'</b><div class="bar"><div style="width:'+(p*100)+'%"></div></div><span>'+(p*100).toFixed(1)+'%</span></div>';
+  }).join('')||'<p class="muted">Every variable is observed</p>';
+}
+async function loadCpds(){
+  const r=await fetch('/cpds');
+  const j=await r.json();
+  document.getElementById('cpds').innerHTML=j.map(t=>{
+    const head=t.parents.length?'P('+t.variable+' | '+t.parents.join(', ')+')':'P('+t.variable+')';
+    const body=t.values.map((row,i)=>'<tr><td>'+t.variable+' = '+(i?'yes':'no')+'</td>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('');
+    return '<h3 style="margin:14px 0 6px;font-size:14px">'+head+'</h3><table><tbody>'+body+'</tbody></table>';
+  }).join('');
+}
+loadCpds();
+</script>
+</body>
+</html>

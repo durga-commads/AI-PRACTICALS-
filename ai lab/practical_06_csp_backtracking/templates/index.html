@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practical 6 - Constraint Satisfaction Problems</title>
+<style>*{box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;margin:0;background:#f4f6fb;color:#1f2937}
+header{background:#1e3a8a;color:#fff;padding:18px 28px}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{max-width:1050px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:18px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.card h2{margin:0 0 10px;font-size:17px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}
+textarea{min-height:120px;font-family:Consolas,monospace}
+button{background:#2563eb;color:#fff;border:0;padding:9px 18px;border-radius:6px;font-size:14px;cursor:pointer;margin-top:12px;margin-right:8px}
+button:hover{background:#1d4ed8}
+button.alt{background:#64748b}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid #e2e8f0;padding:7px 10px;text-align:left}
+th{background:#eef2ff}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.row>*{flex:1;min-width:140px}
+.err{color:#b91c1c;font-weight:600}
+.ok{color:#15803d;font-weight:600}
+.muted{color:#64748b;font-size:13px}
+.bar{background:#e2e8f0;border-radius:5px;height:18px;overflow:hidden}
+.bar>div{background:#2563eb;height:100%}
+.tag{display:inline-block;background:#e0e7ff;color:#3730a3;border-radius:12px;padding:3px 10px;margin:3px;font-size:13px}
+
+.chess{display:inline-grid;gap:0;border:2px solid #1e3a8a}
+.chess div{width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:22px}
+.chess .w{background:#f1f5f9}
+.chess .d{background:#94a3b8}
+.regions{display:flex;flex-wrap:wrap;gap:10px}
+.region{width:120px;padding:14px 8px;border-radius:8px;text-align:center;font-weight:700;color:#111}
+.Red{background:#f87171}.Green{background:#4ade80}.Blue{background:#60a5fa}.Yellow{background:#facc15}
+</style>
+</head>
+<body>
+<header>
+<h1>Practical 6: Constraint Satisfaction Problems</h1>
+<p>N-Queens and map colouring with backtracking, MRV, forward checking and AC-3</p>
+</header>
+<main>
+<div class="card">
+<div class="row">
+<div>
+<label>Problem</label>
+<select id="problem" onchange="toggle()">
+<option value="queens">N-Queens</option>
+<option value="map">Map colouring (Australia)</option>
+</select>
+</div>
+<div id="nBox"><label>Board size N (4 to 40)</label><input id="n" type="number" value="8" min="4" max="40"></div>
+<div id="cBox" style="display:none"><label>Number of colours (1 to 4)</label><input id="colors" type="number" value="3" min="1" max="4"></div>
+</div>
+<button onclick="run()">Solve and compare</button>
+</div>
+<div class="card" id="out" style="display:none">
+<h2>Solution</h2>
+<div id="solution"></div>
+<h2 style="margin-top:18px">Comparison of techniques</h2>
+<table>
+<thead><tr><th>Technique</th><th>Solved</th><th>Assignments tried</th><th>Backtracks</th><th>Time (ms)</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+</main>
+<script>
+function toggle(){
+  const q=document.getElementById('problem').value=='queens';
+  document.getElementById('nBox').style.display=q?'block':'none';
+  document.getElementById('cBox').style.display=q?'none':'block';
+}
+function drawQueens(sol,n){
+  let h='<div class="chess" style="grid-template-columns:repeat(' + n + ',34px)">';
+  for(let r=0;r<n;r++){for(let c=0;c<n;c++){h+='<div class="'+((r+c)%2?'d':'w')+'">'+(sol[c]===r?'&#9819;':'')+'</div>';}}
+  return h+'</div>';
+}
+function drawMap(sol){
+  return '<div class="regions">'+Object.keys(sol).map(k=>'<div class="region '+sol[k]+'">'+k+'<br>'+sol[k]+'</div>').join('')+'</div>';
+}
+async function run(){
+  const body={problem:document.getElementById('problem').value,n:document.getElementById('n').value,colors:document.getElementById('colors').value};
+  const r=await fetch('/solve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();
+  document.getElementById('out').style.display='block';
+  const box=document.getElementById('solution');
+  if(!j.solution){box.innerHTML='<p class="err">No solution found</p>';}
+  else if(j.kind=='queens'){box.innerHTML=drawQueens(j.solution,j.n);}
+  else{box.innerHTML=drawMap(j.solution);}
+  document.getElementById('rows').innerHTML=j.rows.map(x=>'<tr><td>'+x.name+'</td><td>'+(x.limit?'Stopped (limit)':(x.solved?'Yes':'No'))+'</td><td>'+x.assignments+'</td><td>'+x.backtracks+'</td><td>'+x.time_ms+'</td></tr>').join('');
+}
+</script>
+</body>
+</html>

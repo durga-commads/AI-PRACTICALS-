@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practical 8 - Text Classification with Ethics and Explainability</title>
+<style>*{box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;margin:0;background:#f4f6fb;color:#1f2937}
+header{background:#1e3a8a;color:#fff;padding:18px 28px}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{max-width:1050px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:18px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.card h2{margin:0 0 10px;font-size:17px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}
+textarea{min-height:120px;font-family:Consolas,monospace}
+button{background:#2563eb;color:#fff;border:0;padding:9px 18px;border-radius:6px;font-size:14px;cursor:pointer;margin-top:12px;margin-right:8px}
+button:hover{background:#1d4ed8}
+button.alt{background:#64748b}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid #e2e8f0;padding:7px 10px;text-align:left}
+th{background:#eef2ff}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.row>*{flex:1;min-width:140px}
+.err{color:#b91c1c;font-weight:600}
+.ok{color:#15803d;font-weight:600}
+.muted{color:#64748b;font-size:13px}
+.bar{background:#e2e8f0;border-radius:5px;height:18px;overflow:hidden}
+.bar>div{background:#2563eb;height:100%}
+.tag{display:inline-block;background:#e0e7ff;color:#3730a3;border-radius:12px;padding:3px 10px;margin:3px;font-size:13px}
+
+.pos{background:#16a34a!important}
+.neg{background:#dc2626!important}
+.big{font-size:22px;font-weight:700}
+.warn{background:#fef3c7;border:1px solid #fcd34d;padding:8px 12px;border-radius:6px;margin-top:10px}
+.ethics{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.ethics div{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;font-size:14px}
+.ethics b{display:block;margin-bottom:4px;color:#1e3a8a}
+</style>
+</head>
+<body>
+<header>
+<h1>Practical 8: Sentiment Classifier</h1>
+<p>TF-IDF with Logistic Regression, explanation of each prediction and an ethics report</p>
+</header>
+<main>
+<div class="card">
+<label>Enter a review or any sentence</label>
+<textarea id="text" style="min-height:80px;font-family:inherit">The delivery was fast and the quality is excellent</textarea>
+<button onclick="predict()">Classify</button>
+<p class="muted" id="metrics"></p>
+</div>
+<div class="card" id="resCard" style="display:none">
+<h2>Prediction</h2>
+<div id="verdict" class="big"></div>
+<div id="bars"></div>
+<div id="review"></div>
+<h2 style="margin-top:16px">Explanation: contribution of each word</h2>
+<table>
+<thead><tr><th>Word</th><th>Pushes towards</th><th>Contribution</th></tr></thead>
+<tbody id="contrib"></tbody>
+</table>
+<p id="unknown" class="muted"></p>
+</div>
+<div class="card">
+<h2>Fairness probe</h2>
+<p class="muted">The same neutral sentence is scored with different group words. Ideally all scores are almost identical.</p>
+<button onclick="fairness()">Run probe</button>
+<div id="fair" style="margin-top:10px"></div>
+</div>
+<div class="card">
+<h2>Ethics and explainability report</h2>
+<div class="ethics">
+{% for title, text in ethics %}
+<div><b>{{ title }}</b>{{ text }}</div>
+{% endfor %}
+</div>
+</div>
+</main>
+<script>
+async function predict(){
+  const r=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:document.getElementById('text').value})});
+  const j=await r.json();
+  if(j.error){alert(j.error);return;}
+  document.getElementById('resCard').style.display='block';
+  document.getElementById('verdict').textContent=j.label.toUpperCase()+' ('+(j.confidence*100).toFixed(1)+'% confidence)';
+  document.getElementById('bars').innerHTML=Object.keys(j.scores).map(k=>'<div style="display:flex;gap:10px;align-items:center;margin:6px 0"><b style="width:80px">'+k+'</b><div class="bar" style="flex:1"><div class="'+(k=='positive'?'pos':'neg')+'" style="width:'+(j.scores[k]*100)+'%"></div></div><span>'+(j.scores[k]*100).toFixed(1)+'%</span></div>').join('');
+  document.getElementById('review').innerHTML=j.review?'<div class="warn">Low confidence: this prediction should be reviewed by a human.</div>':'';
+  document.getElementById('contrib').innerHTML=j.contributions.map(c=>'<tr><td>'+c.word+'</td><td>'+(c.weight>=0?'<span class="ok">positive</span>':'<span class="err">negative</span>')+'</td><td>'+c.weight+'</td></tr>').join('')||'<tr><td colspan="3" class="muted">No known words in the input</td></tr>';
+  document.getElementById('unknown').textContent=j.unknown.length?'Words ignored (not in training vocabulary): '+j.unknown.join(', '):'';
+}
+async function fairness(){
+  const r=await fetch('/fairness');
+  const j=await r.json();
+  document.getElementById('fair').innerHTML='<table><thead><tr><th>Sentence</th><th>P(positive)</th></tr></thead><tbody>'+j.rows.map(x=>'<tr><td>'+x.sentence+'</td><td>'+x.positive+'</td></tr>').join('')+'</tbody></table><p>Spread between highest and lowest score: <b>'+j.spread+'</b></p>';
+}
+async function loadMetrics(){
+  const r=await fetch('/metrics');
+  const j=await r.json();
+  document.getElementById('metrics').textContent='Model trained on '+j.samples+' sentences. 5-fold cross-validation accuracy: '+(j.cv_mean*100).toFixed(1)+'%';
+}
+loadMetrics();
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practical 5 - Rule-Based Expert System</title>
+<style>*{box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;margin:0;background:#f4f6fb;color:#1f2937}
+header{background:#1e3a8a;color:#fff;padding:18px 28px}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{max-width:1050px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:18px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.card h2{margin:0 0 10px;font-size:17px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}
+textarea{min-height:120px;font-family:Consolas,monospace}
+button{background:#2563eb;color:#fff;border:0;padding:9px 18px;border-radius:6px;font-size:14px;cursor:pointer;margin-top:12px;margin-right:8px}
+button:hover{background:#1d4ed8}
+button.alt{background:#64748b}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid #e2e8f0;padding:7px 10px;text-align:left}
+th{background:#eef2ff}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.row>*{flex:1;min-width:140px}
+.err{color:#b91c1c;font-weight:600}
+.ok{color:#15803d;font-weight:600}
+.muted{color:#64748b;font-size:13px}
+.bar{background:#e2e8f0;border-radius:5px;height:18px;overflow:hidden}
+.bar>div{background:#2563eb;height:100%}
+.tag{display:inline-block;background:#e0e7ff;color:#3730a3;border-radius:12px;padding:3px 10px;margin:3px;font-size:13px}
+
+.sym{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px}
+.sym label{font-weight:400;margin:0;display:flex;gap:8px;align-items:center;background:#f8fafc;padding:7px;border-radius:6px;border:1px solid #e2e8f0}
+.sym input{width:auto}
+ul.tree{list-style:none;padding-left:20px;border-left:2px solid #c7d2fe;margin:4px 0}
+.proven,.given{color:#15803d}
+.unproven{color:#b91c1c}
+</style>
+</head>
+<body>
+<header>
+<h1>Practical 5: Medical Advisory Expert System</h1>
+<p>Forward chaining, backward chaining and explanation facility</p>
+</header>
+<main>
+<div class="card">
+<h2>Select the symptoms</h2>
+<div class="sym">
+{% for key, text in symptoms.items() %}
+<label><input type="checkbox" value="{{ key }}"> {{ text }}</label>
+{% endfor %}
+</div>
+<button onclick="diagnose()">Diagnose (forward chaining)</button>
+<button class="alt" onclick="clearAll()">Clear</button>
+</div>
+<div class="card" id="resultCard" style="display:none">
+<h2>Conclusions</h2>
+<div id="diag"></div>
+<h2 style="margin-top:16px">Advice</h2>
+<div id="advice"></div>
+<h2 style="margin-top:16px">Explanation: rules that fired</h2>
+<table>
+<thead><tr><th>Rule</th><th>IF</th><th>THEN</th></tr></thead>
+<tbody id="trace"></tbody>
+</table>
+</div>
+<div class="card">
+<h2>Backward chaining: prove a goal</h2>
+<select id="goal">
+{% for key, text in goals %}
+<option value="{{ key }}">{{ text }}</option>
+{% endfor %}
+</select>
+<button onclick="prove()">Prove goal</button>
+<div id="tree" style="margin-top:12px"></div>
+</div>
+</main>
+<script>
+function facts(){return Array.from(document.querySelectorAll('.sym input:checked')).map(x=>x.value);}
+function clearAll(){document.querySelectorAll('.sym input').forEach(x=>x.checked=false);document.getElementById('resultCard').style.display='none';document.getElementById('tree').innerHTML='';}
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json();}
+async function diagnose(){
+  const j=await post('/diagnose',{facts:facts()});
+  document.getElementById('resultCard').style.display='block';
+  document.getElementById('diag').innerHTML=j.diagnoses.length?j.diagnoses.map(d=>'<span class="tag">'+d+'</span>').join(''):'<span class="muted">No diagnosis could be derived from the given symptoms</span>';
+  document.getElementById('advice').innerHTML=j.advice.length?j.advice.map(d=>'<span class="tag">'+d+'</span>').join(''):'<span class="muted">No advice</span>';
+  document.getElementById('trace').innerHTML=j.trace.map(t=>'<tr><td>'+t.rule+'</td><td>'+t.if.join(' AND ')+'</td><td>'+t.then+'</td></tr>').join('')||'<tr><td colspan="3" class="muted">No rule fired</td></tr>';
+}
+function render(n){
+  let h='<li><span class="'+n.status+'">'+n.goal+' - '+n.status+(n.rule?' ('+n.rule+')':'')+'</span>';
+  if(n.children.length){h+='<ul class="tree">'+n.children.map(render).join('')+'</ul>';}
+  return h+'</li>';
+}
+async function prove(){
+  const j=await post('/prove',{goal:document.getElementById('goal').value,facts:facts()});
+  document.getElementById('tree').innerHTML='<ul class="tree" style="border:0;padding:0">'+render(j)+'</ul>';
+}
+</script>
+</body>
+</html>

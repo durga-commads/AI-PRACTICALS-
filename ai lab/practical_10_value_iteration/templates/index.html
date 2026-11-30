@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practical 10 - Value Iteration in a Grid World</title>
+<style>*{box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;margin:0;background:#f4f6fb;color:#1f2937}
+header{background:#1e3a8a;color:#fff;padding:18px 28px}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{max-width:1050px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:18px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.card h2{margin:0 0 10px;font-size:17px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}
+textarea{min-height:120px;font-family:Consolas,monospace}
+button{background:#2563eb;color:#fff;border:0;padding:9px 18px;border-radius:6px;font-size:14px;cursor:pointer;margin-top:12px;margin-right:8px}
+button:hover{background:#1d4ed8}
+button.alt{background:#64748b}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid #e2e8f0;padding:7px 10px;text-align:left}
+th{background:#eef2ff}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.row>*{flex:1;min-width:140px}
+.err{color:#b91c1c;font-weight:600}
+.ok{color:#15803d;font-weight:600}
+.muted{color:#64748b;font-size:13px}
+.bar{background:#e2e8f0;border-radius:5px;height:18px;overflow:hidden}
+.bar>div{background:#2563eb;height:100%}
+.tag{display:inline-block;background:#e0e7ff;color:#3730a3;border-radius:12px;padding:3px 10px;margin:3px;font-size:13px}
+
+.gw{display:inline-grid;grid-template-columns:repeat(4,110px);gap:4px}
+.gc{height:90px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;background:#e0e7ff}
+.gc .ar{font-size:30px;line-height:1;color:#1e3a8a}
+.gc.wall{background:#475569}
+.gc.plus{background:#86efac;font-weight:700}
+.gc.minus{background:#fca5a5;font-weight:700}
+.hist{font-family:Consolas,monospace;font-size:12px;word-break:break-all}
+</style>
+</head>
+<body>
+<header>
+<h1>Practical 10: Sequential Decision Making</h1>
+<p>Value iteration and policy iteration on a 3 x 4 grid world with stochastic moves</p>
+</header>
+<main>
+<div class="card">
+<div class="row">
+<div><label>Method</label><select id="method"><option value="value">Value iteration</option><option value="policy">Policy iteration</option></select></div>
+<div><label>Discount (gamma)</label><input id="gamma" type="number" step="0.05" value="0.9"></div>
+<div><label>Slip probability each side</label><input id="noise" type="number" step="0.05" value="0.1"></div>
+<div><label>Step reward</label><input id="reward" type="number" step="0.01" value="-0.04"></div>
+</div>
+<div class="row">
+<div><label>Goal reward</label><input id="plus" type="number" value="1"></div>
+<div><label>Pit reward</label><input id="minus" type="number" value="-1"></div>
+<div><label>Convergence threshold</label><input id="theta" type="number" step="any" value="0.0001"></div>
+<div><label>Max iterations</label><input id="max_iter" type="number" value="1000"></div>
+</div>
+<button onclick="run()">Run</button>
+</div>
+<div class="card" id="out" style="display:none">
+<h2 id="summary"></h2>
+<div class="gw" id="grid"></div>
+<h2 style="margin-top:16px" id="histTitle"></h2>
+<div class="hist" id="hist"></div>
+</div>
+<div id="msg" class="err"></div>
+</main>
+<script>
+const IDS=['method','gamma','noise','reward','plus','minus','theta','max_iter'];
+async function run(){
+  const body={};
+  IDS.forEach(i=>body[i]=document.getElementById(i).value);
+  const r=await fetch('/solve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();
+  document.getElementById('msg').textContent=j.error||'';
+  if(j.error){document.getElementById('out').style.display='none';return;}
+  document.getElementById('out').style.display='block';
+  const vi=j.method=='value';
+  document.getElementById('summary').textContent=(vi?'Value iteration converged after ':'Policy iteration stable after ')+j.iterations+(vi?' sweeps':' rounds');
+  document.getElementById('grid').innerHTML=j.cells.map(row=>row.map(c=>{
+    if(c.type=='wall')return '<div class="gc wall"></div>';
+    if(c.type=='state')return '<div class="gc"><span class="ar">'+c.arrow+'</span><span>'+c.value+'</span></div>';
+    return '<div class="gc '+c.type+'">'+(c.type=='plus'?'GOAL':'PIT')+'<span>'+c.value+'</span></div>';
+  }).join('')).join('');
+  document.getElementById('histTitle').textContent=vi?'Maximum value change per sweep':'Policy changes per round';
+  document.getElementById('hist').textContent=j.history.join(', ');
+}
+</script>
+</body>
+</html>

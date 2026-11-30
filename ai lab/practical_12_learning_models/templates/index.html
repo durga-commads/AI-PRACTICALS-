@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practical 12 - Comparing Learning Models</title>
+<style>*{box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;margin:0;background:#f4f6fb;color:#1f2937}
+header{background:#1e3a8a;color:#fff;padding:18px 28px}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{max-width:1050px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:18px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.card h2{margin:0 0 10px;font-size:17px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-family:inherit}
+textarea{min-height:120px;font-family:Consolas,monospace}
+button{background:#2563eb;color:#fff;border:0;padding:9px 18px;border-radius:6px;font-size:14px;cursor:pointer;margin-top:12px;margin-right:8px}
+button:hover{background:#1d4ed8}
+button.alt{background:#64748b}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid #e2e8f0;padding:7px 10px;text-align:left}
+th{background:#eef2ff}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.row>*{flex:1;min-width:140px}
+.err{color:#b91c1c;font-weight:600}
+.ok{color:#15803d;font-weight:600}
+.muted{color:#64748b;font-size:13px}
+.bar{background:#e2e8f0;border-radius:5px;height:18px;overflow:hidden}
+.bar>div{background:#2563eb;height:100%}
+.tag{display:inline-block;background:#e0e7ff;color:#3730a3;border-radius:12px;padding:3px 10px;margin:3px;font-size:13px}
+
+.bars{display:flex;flex-direction:column;gap:8px}
+.bl{display:flex;align-items:center;gap:10px}
+.bl b{width:170px;font-size:13px}
+.bl .bar{flex:1;height:22px}
+.bl span{width:60px;text-align:right;font-size:13px}
+.mats{display:flex;flex-wrap:wrap;gap:20px}
+.mat table{width:auto}
+.mat td{text-align:center;min-width:44px}
+.best{background:#dcfce7}
+</style>
+</head>
+<body>
+<header>
+<h1>Practical 12: Learning Models on a Toy Dataset</h1>
+<p>k-NN, Decision Tree, Naive Bayes and Perceptron compared side by side</p>
+</header>
+<main>
+<div class="card">
+<div class="row">
+<div><label>Dataset</label>
+<select id="dataset">
+{% for key, name in datasets %}
+<option value="{{ key }}">{{ name }}</option>
+{% endfor %}
+</select></div>
+<div><label>Test size (0.1 to 0.5)</label><input id="test_size" type="number" step="0.05" value="0.3"></div>
+<div><label>k for k-NN</label><input id="k" type="number" value="5"></div>
+<div><label>Tree max depth (blank = none)</label><input id="depth" type="number" placeholder="none"></div>
+<div><label>Random seed</label><input id="seed" type="number" value="42"></div>
+</div>
+<button onclick="run()">Train and compare</button>
+</div>
+<div class="card" id="out" style="display:none">
+<p class="muted" id="info"></p>
+<table>
+<thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>5-fold CV accuracy</th><th>Training time (ms)</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<h2 style="margin-top:18px">Test accuracy</h2>
+<div class="bars" id="bars"></div>
+<h2 style="margin-top:18px">Confusion matrices (rows: actual, columns: predicted)</h2>
+<div class="mats" id="mats"></div>
+</div>
+<div id="msg" class="err"></div>
+</main>
+<script>
+async function run(){
+  const body={};
+  ['dataset','test_size','k','depth','seed'].forEach(i=>body[i]=document.getElementById(i).value);
+  const r=await fetch('/compare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();
+  document.getElementById('msg').textContent=j.error||'';
+  if(j.error){document.getElementById('out').style.display='none';return;}
+  document.getElementById('out').style.display='block';
+  document.getElementById('info').textContent=j.features+' features, '+j.classes.length+' classes, '+j.train_size+' training samples, '+j.test_size+' test samples';
+  const best=Math.max(...j.results.map(x=>x.accuracy));
+  document.getElementById('rows').innerHTML=j.results.map(x=>'<tr class="'+(x.accuracy==best?'best':'')+'"><td>'+x.name+'</td><td>'+x.accuracy+'</td><td>'+x.precision+'</td><td>'+x.recall+'</td><td>'+x.f1+'</td><td>'+x.cv+'</td><td>'+x.train_ms+'</td></tr>').join('');
+  document.getElementById('bars').innerHTML=j.results.map(x=>'<div class="bl"><b>'+x.name+'</b><div class="bar"><div style="width:'+(x.accuracy*100)+'%"></div></div><span>'+(x.accuracy*100).toFixed(1)+'%</span></div>').join('');
+  document.getElementById('mats').innerHTML=j.results.map(x=>{
+    const head='<tr><th></th>'+j.classes.map(c=>'<th>'+c.slice(0,10)+'</th>').join('')+'</tr>';
+    const body=x.matrix.map((row,i)=>'<tr><th>'+j.classes[i].slice(0,10)+'</th>'+row.map((v,jx)=>'<td style="background:'+(i==jx?'#bbf7d0':(v?'#fecaca':'#fff'))+'">'+v+'</td>').join('')+'</tr>').join('');
+    return '<div class="mat"><h3 style="font-size:14px;margin:0 0 6px">'+x.name+'</h3><table>'+head+body+'</table></div>';
+  }).join('');
+}
+</script>
+</body>
+</html>
